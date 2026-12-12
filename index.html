@@ -280,7 +280,9 @@
           aria-label="Seleccionar modelo"
           class="appearance-none bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium pl-2.5 pr-7 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer max-w-[155px] sm:max-w-none truncate"
         >
-          <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite</option>
+          <option value="gemini-2.5-flash" selected>gemini-2.5-flash</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
           <option value="gemini-flash-latest">gemini-flash-latest</option>
         </select>
         <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
@@ -432,9 +434,8 @@
             <button
               id="sendBtn"
               type="submit"
-              disabled
               title="Enviar mensaje"
-              class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold shadow-md shadow-blue-600/20 hover:opacity-95 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-all shrink-0 flex items-center gap-1.5"
+              class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold shadow-md shadow-blue-600/20 hover:opacity-95 active:scale-95 transition-all shrink-0 flex items-center gap-1.5"
             >
               <span class="hidden sm:inline">Enviar</span>
               <i data-lucide="arrow-up" class="w-4 h-4"></i>
@@ -447,7 +448,7 @@
 
   <script>
     // Constantes de configuración y almacenamiento
-    const DEFAULT_NAVITY_API_KEY = "AQ.Ab8RN6JjjHEAIOUk82a75rLd7U2OjMiE73PnMTSeyg69bBovvQ";
+    const DEFAULT_NAVITY_API_KEY = "AQ.Ab8RN6Im4PIfI2PqTYaWDLpOerTON2e4qW6GzY7DlBUb-_5NlQ";
     const STORAGE_CHATS_KEY = "navity_multi_chats_v1";
     const STORAGE_ACTIVE_CHAT_KEY = "navity_active_chat_id_v1";
 
@@ -478,8 +479,16 @@
     let imageModeEnabled = false;
     let searchQuery = '';
 
-    // Inicializar iconos Lucide
-    lucide.createIcons();
+    // Inicializar iconos Lucide de forma segura
+    function refreshIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (_) {}
+    }
+
+    refreshIcons();
 
     function createNewChatRecord(title = 'Nuevo chat') {
       return {
@@ -594,7 +603,7 @@
         chatsList.appendChild(row);
       });
 
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function switchToChat(chatId) {
@@ -713,143 +722,134 @@
         /\b(imagen de|dibujo de|foto de|ilustracion de)\b/.test(normalized);
     }
 
-    // Fallback en canvas si el endpoint de imágenes no está disponible
-    function generateFallbackCanvasImage(promptText) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 768;
-      canvas.height = 480;
-      const ctx = canvas.getContext('2d');
-
-      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      grad.addColorStop(0, '#eff6ff');
-      grad.addColorStop(0.5, '#e0e7ff');
-      grad.addColorStop(1, '#f8fafc');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      let seed = 0;
-      for (let i = 0; i < promptText.length; i++) {
-        seed = (seed * 31 + promptText.charCodeAt(i)) % 100000;
-      }
-      for (let i = 0; i < 14; i++) {
-        const cx = ((seed + i * 97) % (canvas.width - 120)) + 60;
-        const cy = ((seed + i * 131) % (canvas.height - 120)) + 60;
-        const r = 24 + ((seed + i * 19) % 70);
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(37, 99, 235, 0.14)' : 'rgba(79, 70, 229, 0.14)';
-        ctx.fill();
-      }
-
-      ctx.strokeStyle = '#2563eb';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
-
-      ctx.fillStyle = '#1e3a8a';
-      ctx.font = 'bold 24px Inter, sans-serif';
-      ctx.fillText('✦ Dariel IA — Vista previa generada', 48, 76);
-
-      ctx.fillStyle = '#334155';
-      ctx.font = '18px Inter, sans-serif';
-      const words = promptText.split(/\s+/);
-      let line = '';
-      let y = 130;
-      for (const word of words) {
-        const testLine = line + word + ' ';
-        if (ctx.measureText(testLine).width > canvas.width - 96) {
-          ctx.fillText(line.trim(), 48, y);
-          line = word + ' ';
-          y += 28;
-          if (y > canvas.height - 90) break;
-        } else {
-          line = testLine;
-        }
-      }
-      if (line.trim() && y <= canvas.height - 70) {
-        ctx.fillText(line.trim(), 48, y);
-      }
-
-      ctx.fillStyle = '#64748b';
-      ctx.font = '14px Inter, sans-serif';
-      ctx.fillText('Vista previa alternativa (endpoint de imagen no disponible en esta clave/región)', 48, canvas.height - 46);
-
-      return canvas.toDataURL('image/png');
+    // Obtener la API Key configurada
+    function getActiveApiKey() {
+      return DEFAULT_NAVITY_API_KEY;
     }
 
-    // Llamada a la API de generación de imágenes de Gemini con fallback en canvas
+    // Llamada a la API de generación de imágenes de Gemini usando la clave configurada
     async function generateImageWithGemini(promptText) {
       const activeKey = getActiveApiKey();
       if (!activeKey) {
-        return {
-          imageUrl: generateFallbackCanvasImage(promptText),
-          caption: `Vista previa de imagen generada para: **${promptText}**`
-        };
+        throw new Error('No hay una API Key configurada.');
       }
-      const imageModels = ['gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image'];
+
+      const imageModels = ['gemini-2.5-flash-image', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image'];
+      let lastErrorMessage = 'No se pudo generar la imagen con la clave configurada.';
 
       for (const imgModel of imageModels) {
-        try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${imgModel}:generateContent`;
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': activeKey
-            },
-            body: JSON.stringify({
-              contents: [{
-                role: 'user',
-                parts: [{ text: promptText }]
-              }],
-              generationConfig: {
-                responseModalities: ['IMAGE']
-              }
-            })
-          });
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${imgModel}:generateContent?key=${encodeURIComponent(activeKey)}`;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': activeKey
+          },
+          body: JSON.stringify({
+            contents: [{
+              role: 'user',
+              parts: [{ text: promptText }]
+            }],
+            generationConfig: {
+              responseModalities: ['IMAGE']
+            }
+          })
+        });
 
-          if (!response.ok) {
-            continue;
-          }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          lastErrorMessage = data?.error?.message || `Error HTTP ${response.status} (${imgModel})`;
+          continue;
+        }
 
-          const data = await response.json();
-          const inlinePart = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
-          if (inlinePart?.inlineData?.data) {
-            const mime = inlinePart.inlineData.mimeType || 'image/png';
-            return {
-              imageUrl: `data:${mime};base64,${inlinePart.inlineData.data}`,
-              caption: `Imagen generada con Dariel IA (${imgModel}): **${promptText}**`
-            };
-          }
-        } catch (_) {}
+        const inlinePart = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+        if (inlinePart?.inlineData?.data) {
+          const mime = inlinePart.inlineData.mimeType || 'image/png';
+          return {
+            imageUrl: `data:${mime};base64,${inlinePart.inlineData.data}`,
+            caption: `Imagen generada con Dariel IA (${imgModel}): **${promptText}**`
+          };
+        }
       }
 
-      return {
-        imageUrl: generateFallbackCanvasImage(promptText),
-        caption: `Vista previa de imagen generada para: **${promptText}**`
-      };
+      throw new Error(lastErrorMessage);
     }
 
-    // Descargar imagen generada
+    // Descargar imagen generada dentro de la misma página sin navegar fuera
     function downloadImageDataUrl(dataUrl, filename = 'dariel-ia-imagen.png') {
-      const link = document.createElement('a');
-      link.href = dataUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      showToast('Descargando imagen...');
+      try {
+        if (!dataUrl || typeof dataUrl !== 'string') {
+          showToast('Imagen lista en pantalla');
+          return;
+        }
+        if (dataUrl.startsWith('data:')) {
+          const link = document.createElement('a');
+          link.href = dataUrl;
+          link.download = filename;
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('Descargando imagen...');
+        } else {
+          showToast('Vista previa lista en pantalla');
+        }
+      } catch (_) {
+        showToast('Imagen lista en pantalla');
+      }
     }
 
-    // Obtener la API Key activa sin mostrar opciones en pantalla
-    function getActiveApiKey() {
-      return (typeof window.NAVITY_API_KEY === 'string' && window.NAVITY_API_KEY.trim()) || DEFAULT_NAVITY_API_KEY;
+    // Llamada directa a la API de Gemini usando la clave configurada
+    async function callGeminiAPI(payload) {
+      const selectedModel = modelSelect.value || "gemini-2.5-flash";
+      const activeKey = getActiveApiKey();
+      if (!activeKey) {
+        throw new Error('No hay una API Key configurada.');
+      }
+
+      const candidateModels = Array.from(new Set([
+        selectedModel,
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-flash-latest'
+      ]));
+
+      let lastErrorMessage = 'Error al conectar con Gemini.';
+
+      for (const modelName of candidateModels) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(activeKey)}`;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': activeKey
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+          return data;
+        }
+
+        const apiErr = data?.error?.message || `Error HTTP ${response.status}`;
+        lastErrorMessage = apiErr;
+
+        const lowerErr = apiErr.toLowerCase();
+        if (lowerErr.includes('api key not valid') || lowerErr.includes('api_key_invalid')) {
+          throw new Error(apiErr);
+        }
+      }
+
+      throw new Error(lastErrorMessage);
     }
 
-    // Configurar Marked.js
-    marked.setOptions({
-      breaks: true,
-      gfm: true
-    });
+    function parseMarkdownSafe(rawText) {
+      if (window.marked && typeof window.marked.parse === 'function') {
+        return window.marked.parse(rawText);
+      }
+      return String(rawText).replace(/</g, '&lt;').replace(/\n/g, '<br>');
+    }
 
     // Mostrar notificación toast temporal
     let toastTimeout;
@@ -866,6 +866,18 @@
 
     // Copiar texto al portapapeles
     function copyToClipboard(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Copiado al portapapeles');
+        }).catch(() => {
+          fallbackCopy(text);
+        });
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
       const tempTextarea = document.createElement('textarea');
       tempTextarea.value = text;
       tempTextarea.style.position = 'fixed';
@@ -937,36 +949,39 @@
       return /^hola(?:\s+(?:navity|dariel(?:\s+ia)?))?$/.test(normalized);
     }
 
-    // Autoajustar altura del textarea
+    // Autoajustar altura del textarea y mantener el botón siempre clickable
     function autoResizeTextarea() {
-      promptInput.style.height = 'auto';
-      promptInput.style.height = Math.min(promptInput.scrollHeight, 160) + 'px';
-      sendBtn.disabled = isGenerating || promptInput.value.trim().length === 0;
+      try {
+        promptInput.style.height = 'auto';
+        promptInput.style.height = Math.min(promptInput.scrollHeight, 160) + 'px';
+        sendBtn.disabled = false;
+      } catch (_) {}
     }
 
     promptInput.addEventListener('input', autoResizeTextarea);
+    promptInput.addEventListener('change', autoResizeTextarea);
+    promptInput.addEventListener('keyup', autoResizeTextarea);
+    sendBtn.disabled = false;
 
     // Enviar con Enter (Shift+Enter para salto de línea)
     promptInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        if (!sendBtn.disabled) {
-          chatForm.requestSubmit();
-        }
+        handleSendMessage(e);
       }
     });
 
     // Botones de sugerencias iniciales
     document.querySelectorAll('.suggestion-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const prompt = btn.getAttribute('data-prompt');
+        const prompt = btn.getAttribute('data-prompt') || '';
         const wantsImage = btn.getAttribute('data-image-mode') === 'true';
         if (wantsImage) {
           setImageMode(true);
         }
         promptInput.value = prompt;
         autoResizeTextarea();
-        chatForm.requestSubmit();
+        handleSendMessage();
       });
     });
 
@@ -1047,7 +1062,7 @@
 
     // Renderizar respuesta final en tarjeta blanca
     function renderAIResponse(contentBox, rawMarkdown, imageUrl = '', persist = true) {
-      const htmlContent = rawMarkdown ? marked.parse(rawMarkdown) : '';
+      const htmlContent = rawMarkdown ? parseMarkdownSafe(rawMarkdown) : '';
 
       const imageBlockHtml = imageUrl
         ? `
@@ -1102,40 +1117,26 @@
         }
       }
 
-      lucide.createIcons();
+      refreshIcons();
       scrollToBottom();
     }
 
-    // Llamada directa a la API de Gemini con el modelo seleccionado
-    async function callGeminiAPI(payload) {
-      const model = modelSelect.value || "gemini-3.5-flash-lite";
-      const activeKey = getActiveApiKey();
-      if (!activeKey) {
-        throw new Error('No hay una clave de API configurada en este entorno.');
+    // Envío de mensajes llamando directamente a la API con la clave configurada
+    async function handleSendMessage(e) {
+      if (e && typeof e.preventDefault === 'function') {
+        e.preventDefault();
       }
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': activeKey
-        },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(data?.error?.message || `Error HTTP ${response.status}`);
+      const userText = (promptInput.value || '').trim();
+      if (!userText) {
+        showToast('Escribe un mensaje primero');
+        promptInput.focus();
+        return;
       }
-      return data;
-    }
 
-    // Envío de mensajes
-    chatForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const userText = promptInput.value.trim();
-      if (!userText || isGenerating) return;
+      if (isGenerating) {
+        showToast('Dariel IA está respondiendo...');
+        return;
+      }
 
       isGenerating = true;
       promptInput.value = '';
@@ -1188,13 +1189,9 @@
           conversationHistory.push({ role: 'model', parts: [{ text: generated.caption }] });
           renderAIResponse(aiContentBox, generated.caption, generated.imageUrl);
         } catch (err) {
-          aiContentBox.innerHTML = `
-            <div class="flex items-center gap-2 text-rose-600 text-sm">
-              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-rose-500"></i>
-              <span>Error al generar imagen: ${err.message}</span>
-            </div>
-          `;
-          lucide.createIcons();
+          const errMsg = `Error al llamar a la API con tu clave: ${err?.message || 'Error desconocido'}`;
+          renderAIResponse(aiContentBox, errMsg);
+          showToast('Error de API');
         } finally {
           isGenerating = false;
           autoResizeTextarea();
@@ -1248,18 +1245,21 @@
 
       } catch (err) {
         conversationHistory.pop();
-        aiContentBox.innerHTML = `
-          <div class="flex items-center gap-2 text-rose-600 text-sm">
-            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-rose-500"></i>
-            <span>Error al conectar con Dariel IA: ${err.message}</span>
-          </div>
-        `;
-        lucide.createIcons();
+        const errMsg = `Error al llamar a la API con tu clave: ${err?.message || 'Error desconocido'}`;
+        renderAIResponse(aiContentBox, errMsg);
+        showToast('Error de API');
       } finally {
         isGenerating = false;
+        sendBtn.disabled = false;
         autoResizeTextarea();
         promptInput.focus();
       }
+    }
+
+    chatForm.addEventListener('submit', handleSendMessage);
+    sendBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      handleSendMessage(e);
     });
 
     // Cargar chats guardados al iniciar
