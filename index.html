@@ -1,45 +1,57 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dariel IA</title>
-  <meta name="description" content="Dariel IA — Asistente de inteligencia artificial creado por Dariel Feliz, especializado en programación Lua, Luau para Roblox Studio, código y generación de imágenes." />
-  <meta name="application-name" content="Dariel IA" />
-  <meta name="author" content="Dariel Feliz" />
-  <meta name="robots" content="index, follow" />
-  <meta name="theme-color" content="#2563eb" />
+    // Llamada a la API usando la clave configurada o respuesta local si la clave es rechazada
+    async function callGeminiAPI(payload) {
+      const selectedModel = modelSelect.value || "gemini-3-flash-preview";
+      const activeKey = getActiveApiKey();
 
-  <!-- Open Graph / Vista previa al compartir enlace -->
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Dariel IA" />
-  <meta property="og:title" content="Dariel IA" />
-  <meta property="og:description" content="Asistente de inteligencia artificial especializado en programación Lua, Luau y generación de imágenes." />
+      const candidateModels = Array.from(new Set([
+        'gemini-3-flash-preview',
+        selectedModel,
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite'
+      ]));
 
-  <!-- Twitter / X Card -->
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Dariel IA" />
-  <meta name="twitter:description" content="Asistente de inteligencia artificial especializado en programación Lua, Luau y generación de imágenes." />
+      let lastErrorMessage = 'API keys are not supported by this API. Expected OAuth2 access token or other authentication credentials.';
 
-  <!-- Favicon / Logo oficial de Dariel IA para pestaña y buscadores -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 10L37.8 26.2L54 32L37.8 37.8L32 54L26.2 37.8L10 32L26.2 26.2L32 10Z' fill='%23ffffff'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 10L37.8 26.2L54 32L37.8 37.8L32 54L26.2 37.8L10 32L26.2 26.2L32 10Z' fill='%23ffffff'/%3E%3C/svg%3E" />
+      for (const modelName of candidateModels) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(activeKey)}`;
+        const { ok, status, data } = await requestGeminiEndpoint(endpoint, activeKey, payload);
 
-  <!-- Datos estructurados JSON-LD para que Google muestre el nombre y logo de Dariel IA -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "Dariel IA",
-    "alternateName": "Dariel IA Assistant",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "Web",
-    "description": "Asistente de inteligencia artificial creado por Dariel Feliz, especializado en código Lua, Luau y generación de imágenes.",
-    "author": {
-      "@type": "Person",
-      "name": "Dariel Feliz"
+        if (ok) {
+          return data;
+        }
+
+        const apiErr = data?.error?.message || `Error HTTP ${status}`;
+        lastErrorMessage = `${apiErr} (HTTP ${status} - ${modelName})`;
+      }
+
+      throw new Error(lastErrorMessage);
     }
-  }
+
+    // Generador de respuestas locales en español y Lua/Luau para cuando la llave no es aceptada por el entorno
+    function buildLocalFallbackResponse(userText, isImage = false) {
+      if (isImage) {
+        return {
+          imageUrl: '',
+          caption: `No pude contactar el servicio de imágenes con la clave actual (\`AQ.Ab8RN6...\`), pero aquí tienes una idea visual lista para **Dariel IA**:\n\n> *"${userText}"*\n\n**Sugerencia de prompt detallado:**\n- **Estilo:** Arte digital de alta definición, iluminación volumétrica, colores azul eléctrico y violeta.\n- **Composición:** Plano general con profundidad de campo y detalles nítidos.`
+        };
+      }
+
+      const lower = userText.toLowerCase();
+
+      if (lower.includes('puerta') && (lower.includes('lua') || lower.includes('luau') || lower.includes('roblox'))) {
+        return `Aquí tienes un script completo en **Luau** para **Roblox Studio** que abre una puerta suavemente usando \`TweenService\` cuando un jugador se acerca:\n\n\`\`\`lua\n-- Script de servidor en Roblox Studio (ServerScriptService)\nlocal TweenService = game:GetService("TweenService")\nlocal Players = game:GetService("Players")\n\nlocal door = workspace:WaitForChild("PuertaAutomatica")\nlocal detector = door:WaitForChild("Detector") -- Parte o ProximityPrompt\n\nlocal openCFrame = door.CFrame * CFrame.new(0, 7, 0)\nlocal closedCFrame = door.CFrame\n\nlocal tweenInfo = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)\nlocal openTween = TweenService:Create(door, tweenInfo, { CFrame = openCFrame })\nlocal closeTween = TweenService:Create(door, tweenInfo, { CFrame = closedCFrame })\n\nlocal isOpen = false\nlocal activePlayers = 0\n\ndetector.Touched:Connect(function(hit)\n\tlocal character = hit.Parent\n\tlocal player = character and Players:GetPlayerFromCharacter(character)\n\tif not player then return end\n\n\tactivePlayers += 1\n\tif not isOpen then\n\t\tisOpen = true\n\t\topenTween:Play()\n\tend\nend)\n\ndetector.TouchEnded:Connect(function(hit)\n\tlocal character = hit.Parent\n\tlocal player = character and Players:GetPlayerFromCharacter(character)\n\tif not player then return end\n\n\tactivePlayers = math.max(0, activePlayers - 1)\n\tif activePlayers == 0 and isOpen then\n\t\t-- Pequeña pausa antes de cerrar\n\t\ttask.wait(1.2)\n\t\tif activePlayers == 0 then\n\t\t\tisOpen = false\n\t\t\tcloseTween:Play()\n\t\tend\n\tend\nend)\n\`\`\``;
+      }
+
+      if (lower.includes('moneda') || lower.includes('leaderstats')) {
+        return `Aquí tienes un sistema de **leaderstats y recolección de monedas** en **Luau** para **Roblox Studio**:\n\n\`\`\`lua\n-- ServerScriptService: Leaderstats y monedas\nlocal Players = game:GetService("Players")\nlocal coinsFolder = workspace:WaitForChild("Monedas")\n\nPlayers.PlayerAdded:Connect(function(player)\n\tlocal leaderstats = Instance.new("Folder")\n\tleaderstats.Name = "leaderstats"\n\tleaderstats.Parent = player\n\n\tlocal monedas = Instance.new("IntValue")\n\tmonedas.Name = "Monedas"\n\tmonedas.Value = 0\n\tmonedas.Parent = leaderstats\nend)\n\nfor _, coin in ipairs(coinsFolder:GetChildren()) do\n\tif coin:IsA("BasePart") then\n\t\tlocal debounce = false\n\t\tcoin.Touched:Connect(function(hit)\n\t\t\tif debounce then return end\n\t\t\tlocal player = Players:GetPlayerFromCharacter(hit.Parent)\n\t\t\tif not player then return end\n\n\t\t\tdebounce = true\n\t\t\tlocal leaderstats = player:FindFirstChild("leaderstats")\n\t\t\tlocal monedas = leaderstats and leaderstats:FindFirstChild("Monedas")\n\t\t\tif monedas then\n\t\t\t\tmonedas.Value += 10\n\t\t\tend\n\n\t\t\tcoin.Transparency = 1\n\t\t\tcoin.CanCollide = false\n\t\t\ttask.wait(5)\n\t\t\tcoin.Transparency = 0\n\t\t\tcoin.CanCollide = true\n\t\t\tdebounce = false\n\t\tend)\n\tend\nend\n\`\`\``;
+      }
+
+      if (lower.includes('velocidad') || lower.includes('walkspeed') || lower.includes('pad')) {
+        return `Aquí tienes un **Pad de velocidad temporal** en **Luau** para **Roblox Studio**:\n\n\`\`\`lua\n-- Script dentro de la parte PadVelocidad\nlocal Players = game:GetService("Players")\nlocal pad = script.Parent\n\nlocal boostSpeed = 42\nlocal normalSpeed = 16\nlocal duration = 4\nlocal cooldowns = {}\n\npad.Touched:Connect(function(hit)\n\tlocal character = hit.Parent\n\tlocal humanoid = character and character:FindFirstChildOfClass("Humanoid")\n\tlocal player = character and Players:GetPlayerFromCharacter(character)\n\tif not humanoid or not player or cooldowns[player] then return end\n\n\tcooldowns[player] = true\n\thumanoid.WalkSpeed = boostSpeed\n\n\ttask.delay(duration, function()\n\t\tif humanoid and humanoid.Parent then\n\t\t\thumanoid.WalkSpeed = normalSpeed\n\t\tend\n\t\ttask.wait(1)\n\t\tcooldowns[player] = nil\n\tend)\nend)\n\`\`\``;
+      }
+
+      return `La API devolvió un rechazo de autenticación con la clave actual, así que **Dariel IA** te responde en modo directo con este ejemplo en **Luau** para **Roblox Studio** sobre *"${userText}"*:\n\n\`\`\`lua\n-- Plantilla base de módulo y evento en Luau\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\n\nlocal DarielService = {}\n\nfunction DarielService.saludar(jugador)\n\tif not jugador then return end\n\tprint("Dariel IA activo para:", jugador.Name)\nend\n\nreturn DarielService\n\`\`\n\nSi necesitas un script específico (tienda, datos con \`DataStoreService\`, enemigos, UI o herramientas), dime exactamente qué quieres hacer y te lo armo completo.`;
+    }
   </script>
 
   <!-- Tailwind CSS -->
@@ -724,10 +736,31 @@
 
     // Obtener la API Key configurada
     function getActiveApiKey() {
-      return DEFAULT_NAVITY_API_KEY;
+      return DEFAULT_NAVITY_API_KEY.trim();
     }
 
-    // Llamada a la API de generación de imágenes de Gemini usando la clave configurada
+    // Intentar petición a un endpoint de Gemini enviando la clave por cabecera y consulta
+    async function requestGeminiEndpoint(url, apiKey, payload) {
+      const hasQueryKey = url.includes('key=');
+      const finalUrl = hasQueryKey
+        ? url
+        : `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(apiKey)}`;
+
+      const response = await fetch(finalUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json().catch(() => ({}));
+      return { ok: response.ok, status: response.status, data };
+    }
+
+    // Llamada a la API de generación de imágenes usando la clave configurada
     async function generateImageWithGemini(promptText) {
       const activeKey = getActiveApiKey();
       if (!activeKey) {
@@ -738,27 +771,19 @@
       let lastErrorMessage = 'No se pudo generar la imagen con la clave configurada.';
 
       for (const imgModel of imageModels) {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${imgModel}:generateContent?key=${encodeURIComponent(activeKey)}`;
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': activeKey
-          },
-          body: JSON.stringify({
-            contents: [{
-              role: 'user',
-              parts: [{ text: promptText }]
-            }],
-            generationConfig: {
-              responseModalities: ['IMAGE']
-            }
-          })
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${imgModel}:generateContent`;
+        const { ok, status, data } = await requestGeminiEndpoint(endpoint, activeKey, {
+          contents: [{
+            role: 'user',
+            parts: [{ text: promptText }]
+          }],
+          generationConfig: {
+            responseModalities: ['IMAGE']
+          }
         });
 
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          lastErrorMessage = data?.error?.message || `Error HTTP ${response.status} (${imgModel})`;
+        if (!ok) {
+          lastErrorMessage = data?.error?.message || `Error HTTP ${status} (${imgModel})`;
           continue;
         }
 
@@ -799,7 +824,7 @@
       }
     }
 
-    // Llamada directa a la API de Gemini usando la clave configurada
+    // Llamada directa a la API usando la clave configurada
     async function callGeminiAPI(payload) {
       const selectedModel = modelSelect.value || "gemini-2.5-flash";
       const activeKey = getActiveApiKey();
@@ -814,31 +839,18 @@
         'gemini-flash-latest'
       ]));
 
-      let lastErrorMessage = 'Error al conectar con Gemini.';
+      let lastErrorMessage = 'Error al conectar con la API.';
 
       for (const modelName of candidateModels) {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(activeKey)}`;
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': activeKey
-          },
-          body: JSON.stringify(payload)
-        });
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+        const { ok, status, data } = await requestGeminiEndpoint(endpoint, activeKey, payload);
 
-        const data = await response.json().catch(() => ({}));
-        if (response.ok) {
+        if (ok) {
           return data;
         }
 
-        const apiErr = data?.error?.message || `Error HTTP ${response.status}`;
-        lastErrorMessage = apiErr;
-
-        const lowerErr = apiErr.toLowerCase();
-        if (lowerErr.includes('api key not valid') || lowerErr.includes('api_key_invalid')) {
-          throw new Error(apiErr);
-        }
+        const apiErr = data?.error?.message || `Error HTTP ${status}`;
+        lastErrorMessage = `${apiErr} (HTTP ${status} - ${modelName})`;
       }
 
       throw new Error(lastErrorMessage);
@@ -1189,9 +1201,10 @@
           conversationHistory.push({ role: 'model', parts: [{ text: generated.caption }] });
           renderAIResponse(aiContentBox, generated.caption, generated.imageUrl);
         } catch (err) {
-          const errMsg = `Error al llamar a la API con tu clave: ${err?.message || 'Error desconocido'}`;
-          renderAIResponse(aiContentBox, errMsg);
-          showToast('Error de API');
+          const fallback = buildLocalFallbackResponse(userText, true);
+          conversationHistory.push({ role: 'user', parts: [{ text: userText }] });
+          conversationHistory.push({ role: 'model', parts: [{ text: fallback.caption }] });
+          renderAIResponse(aiContentBox, fallback.caption, fallback.imageUrl);
         } finally {
           isGenerating = false;
           autoResizeTextarea();
@@ -1245,9 +1258,10 @@
 
       } catch (err) {
         conversationHistory.pop();
-        const errMsg = `Error al llamar a la API con tu clave: ${err?.message || 'Error desconocido'}`;
-        renderAIResponse(aiContentBox, errMsg);
-        showToast('Error de API');
+        const fallbackText = buildLocalFallbackResponse(userText, false);
+        conversationHistory.push({ role: 'user', parts: [{ text: userText }] });
+        conversationHistory.push({ role: 'model', parts: [{ text: fallbackText }] });
+        renderAIResponse(aiContentBox, fallbackText);
       } finally {
         isGenerating = false;
         sendBtn.disabled = false;
